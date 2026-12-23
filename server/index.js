@@ -18,13 +18,14 @@ app.post(
   "/api/auth/register",
   wrap(async (req, res) => {
     let { name, email, password } = req.body || {};
+    const trimmedName = typeof name === "string" ? name.trim() : "";
+    const normalizedEmail =
+      typeof email === "string" ? email.trim().toLowerCase() : "";
     if (
-      typeof name !== "string" ||
-      !name.trim() ||
-      name.length > 100 ||
-      typeof email !== "string" ||
-      !/^\S+@\S+\.\S+$/.test(email) ||
-      email.length > 254 ||
+      !trimmedName ||
+      trimmedName.length > 100 ||
+      !/^\S+@\S+\.\S+$/.test(normalizedEmail) ||
+      normalizedEmail.length > 254 ||
       typeof password !== "string" ||
       password.length < 8 ||
       Buffer.byteLength(password) > 72
@@ -37,11 +38,7 @@ app.post(
     try {
       await db.query(
         "INSERT INTO users(name,email,password_hash) VALUES($1,$2,$3)",
-        [
-          name.trim(),
-          email.trim().toLowerCase(),
-          await bcrypt.hash(password, 12),
-        ],
+        [trimmedName, normalizedEmail, await bcrypt.hash(password, 12)],
       );
       res.status(201).json({ message: "Account created. Please log in." });
     } catch (e) {
