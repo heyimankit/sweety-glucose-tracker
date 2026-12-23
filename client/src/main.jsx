@@ -23,6 +23,13 @@ const today = () =>
     month: "2-digit",
     day: "2-digit",
   }).format(new Date());
+const dateFormatter = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+const formatDate = (iso) => dateFormatter.format(new Date(iso + "T00:00:00Z"));
 const API = import.meta.env.VITE_API_URL || "http://localhost:4000/api";
 async function request(path, token, method = "GET", body) {
   const r = await fetch(API + path, {
@@ -33,9 +40,17 @@ async function request(path, token, method = "GET", body) {
     },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
-  const data = r.status === 204 ? null : await r.json();
+  let data = null;
+  if (r.status !== 204) {
+    const text = await r.text();
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch {
+      data = null;
+    }
+  }
   if (!r.ok) {
-    const e = new Error(data?.error || "Request failed");
+    const e = new Error(data?.error || `Request failed (${r.status}).`);
     e.status = r.status;
     throw e;
   }
@@ -199,6 +214,14 @@ function Dashboard({ session, logout }) {
       active = false;
     };
   }, [date, page, revision]);
+  useEffect(() => {
+    if (!form) return;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape" && !busy) setForm(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [form, busy]);
   function open(r) {
     setForm(
       r
@@ -344,7 +367,9 @@ function Dashboard({ session, logout }) {
                     <section className="panel" key={key}>
                       <h2>{label}</h2>
                       <p className="muted">
-                        {r.start === r.end ? r.start : r.start + " — " + r.end}
+                        {r.start === r.end
+                          ? formatDate(r.start)
+                          : `${formatDate(r.start)} – ${formatDate(r.end)}`}
                       </p>
                       {r.count ? (
                         <div className="stats">
@@ -437,7 +462,12 @@ function Dashboard({ session, logout }) {
         <footer>For personal tracking only. Not medical advice.</footer>
       </main>
       {form && (
-        <div className="overlay">
+        <div
+          className="overlay"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !busy) setForm(null);
+          }}
+        >
           <section
             className="panel modal"
             role="dialog"

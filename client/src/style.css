@@ -215,6 +215,7 @@ footer {
 .overlay {
   position: fixed;
   inset: 0;
+  z-index: 20;
   background: #102b2780;
   display: grid;
   place-items: center;
